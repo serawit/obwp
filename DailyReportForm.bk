@@ -1,0 +1,1042 @@
+import React, { useState, useCallback } from "react";
+import {
+  Box,
+  Button,
+  TextField,
+  Typography,
+  Divider,
+  Grid,
+  Alert,
+  Tooltip,
+  Card,
+  CardContent,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  CircularProgress,
+  ThemeProvider,
+  createTheme,
+} from "@mui/material";
+import { styled } from "@mui/material/styles";
+
+const initialFormData = {
+  date: new Date().toISOString().split("T")[0],
+  branchId: "",
+  branchName: "",
+  beginningCash: {
+    previousDayClosing: 0,
+    cashInSafe: 0,
+    totalAvailableCash: 0,
+  },
+  cashCollections: {
+    customerDeposits: 0,
+    loanRepaymentsProgram: 0,
+    loanRepaymentsBusiness: 0,
+    loanRepaymentsWrittenOff: 0,
+    serviceFees: 0,
+    otherCollections: 0,
+    totalCashCollected: 0,
+  },
+  cashDisbursements: {
+    cashWithdrawals: 0,
+    loanDisbursementsProgram: 0,
+    loanDisbursementsBusiness: 0,
+    loanDisbursementsWrittenOff: 0,
+    expensePayments: 0,
+    otherDisbursements: 0,
+    totalCashDisbursed: 0,
+  },
+  endOfDay: {
+    totalAvailableCash: 0,
+    totalCashCollected: 0,
+    totalCashDisbursed: 0,
+    expectedCashBalance: 0,
+    actualCashCounted: 0,
+    variance: 0,
+    varianceExplanation: "",
+  },
+  cashDeposit: {
+    depositSlipNo: "",
+    bankName: "",
+    accountNo: "",
+    amountDeposited: 0,
+    depositedBy: "",
+  },
+};
+
+const cashCollectionFields = [
+  {
+    label: "Customer Deposits",
+    field: "customerDeposits",
+    type: "number",
+    tooltip: "Total deposits from customers.",
+  },
+  {
+    label: "Loan Repayments (Program Loans)",
+    field: "loanRepaymentsProgram",
+    type: "number",
+    tooltip: "Repayments for program-based loans.",
+  },
+  {
+    label: "Loan Repayments (Business Loans)",
+    field: "loanRepaymentsBusiness",
+    type: "number",
+    tooltip: "Repayments for business loans.",
+  },
+  {
+    label: "Loan Repayments (Written-Off Loans)",
+    field: "loanRepaymentsWrittenOff",
+    type: "number",
+    tooltip: "Repayments for previously written-off loans.",
+  },
+  {
+    label: "Service Fees",
+    field: "serviceFees",
+    type: "number",
+    tooltip: "Fees collected for services.",
+  },
+  {
+    label: "Other Collections",
+    field: "otherCollections",
+    type: "number",
+    tooltip: "Any other cash inflows.",
+  },
+];
+
+const cashDisbursementFields = [
+  {
+    label: "Cash Withdrawals",
+    field: "cashWithdrawals",
+    type: "number",
+    tooltip: "Total cash withdrawn by customers.",
+  },
+  {
+    label: "Loan Disbursements (Program Loans)",
+    field: "loanDisbursementsProgram",
+    type: "number",
+    tooltip: "Disbursements for program-based loans.",
+  },
+  {
+    label: "Loan Disbursements (Business Loans)",
+    field: "loanDisbursementsBusiness",
+    type: "number",
+    tooltip: "Disbursements for business loans.",
+  },
+  {
+    label: "Loan Disbursements (Written-Off Loans)",
+    field: "loanDisbursementsWrittenOff",
+    type: "number",
+    tooltip: "Disbursements related to written-off loans.",
+  },
+  {
+    label: "Expense Payments",
+    field: "expensePayments",
+    type: "number",
+    tooltip: "Payments for operational expenses.",
+  },
+  {
+    label: "Other Disbursements",
+    field: "otherDisbursements",
+    type: "number",
+    tooltip: "Any other cash outflows.",
+  },
+];
+
+const cashDepositFields = [
+  {
+    label: "Deposit Slip No.",
+    field: "depositSlipNo",
+    type: "text",
+    tooltip: "Unique number from the deposit slip.",
+  },
+  {
+    label: "Bank Name",
+    field: "bankName",
+    type: "text",
+    tooltip: "Name of the bank where deposit was made.",
+  },
+  {
+    label: "Account No.",
+    field: "accountNo",
+    type: "text",
+    tooltip: "Bank account number for the deposit.",
+  },
+  {
+    label: "Amount Deposited",
+    field: "amountDeposited",
+    type: "number",
+    tooltip: "Total amount deposited to the bank.",
+  },
+  {
+    label: "Deposited By",
+    field: "depositedBy",
+    type: "text",
+    tooltip: "Name of the person who made the deposit.",
+  },
+];
+
+// Custom theme for professional look
+const theme = createTheme({
+  palette: {
+    primary: {
+      main: "#1976d2",
+      dark: "#115293",
+    },
+    secondary: {
+      main: "#f50057",
+    },
+    background: {
+      paper: "#ffffff",
+      default: "#f7f9fc",
+    },
+  },
+  typography: {
+    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
+    h4: {
+      fontWeight: 700,
+      color: "#1a237e",
+    },
+    h6: {
+      fontWeight: 600,
+      color: "#1a237e",
+    },
+    body1: {
+      color: "#333",
+    },
+  },
+  components: {
+    MuiButton: {
+      styleOverrides: {
+        root: {
+          borderRadius: 8,
+          textTransform: "none",
+          padding: "8px 16px",
+          transition: "all 0.2s ease",
+        },
+      },
+    },
+    MuiCard: {
+      styleOverrides: {
+        root: {
+          borderRadius: 12,
+          boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+          transition: "box-shadow 0.3s ease",
+          "&:hover": {
+            boxShadow: "0 6px 16px rgba(0,0,0,0.15)",
+          },
+        },
+      },
+    },
+    MuiTextField: {
+      styleOverrides: {
+        root: {
+          "& .MuiOutlinedInput-root": {
+            borderRadius: 8,
+          },
+        },
+      },
+    },
+  },
+});
+
+// Styled components
+const StyledSection = styled(Card)(({ theme }) => ({
+  marginBottom: theme.spacing(3),
+  borderRadius: theme.shape.borderRadius * 3,
+  backgroundColor: theme.palette.background.paper,
+}));
+
+const Section = ({ title, description, children }) => (
+  <StyledSection elevation={3}>
+    <CardContent>
+      <Typography variant="h6" sx={{ mb: 1, fontWeight: "bold" }}>
+        {title}
+      </Typography>
+      {description && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          {description}
+        </Typography>
+      )}
+      <Divider sx={{ mb: 2 }} />
+      <Grid container spacing={2}>
+        {children}
+      </Grid>
+    </CardContent>
+  </StyledSection>
+);
+
+const DailyBranchCashReport = () => {
+  const [formData, setFormData] = useState(initialFormData);
+  const [errors, setErrors] = useState({});
+  const [openDialog, setOpenDialog] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [branches] = useState([
+    { id: "1", name: "Branch 1" },
+    { id: "2", name: "Branch 2" },
+    { id: "3", name: "Branch 3" },
+    { id: "4", name: "Head Office" },
+    { id: "5", name: "District 1" },
+    { id: "6", name: "District 2" },
+    { id: "7", name: "District 3" },
+  ]);
+
+  const validateForm = useCallback(() => {
+    const newErrors = {};
+    const today = new Date().toISOString().split("T")[0];
+    const minDate = new Date();
+    minDate.setDate(minDate.getDate() - 30);
+
+    if (!formData.date) newErrors.date = "Date is required.";
+    else if (formData.date > today)
+      newErrors.date = "Date cannot be in the future.";
+    else if (formData.date < minDate.toISOString().split("T")[0])
+      newErrors.date = "Date cannot be more than 30 days in the past.";
+    if (!formData.branchId) newErrors.branchId = "Please select a branch.";
+    if (!formData.branchName) newErrors.branchName = "Branch name is required.";
+    if (
+      Math.abs(formData.endOfDay.variance) > 0 &&
+      !formData.endOfDay.varianceExplanation.trim()
+    )
+      newErrors["endOfDay.varianceExplanation"] =
+        "Variance explanation is required when variance is not zero.";
+
+    Object.entries({
+      beginningCash: formData.beginningCash,
+      cashCollections: formData.cashCollections,
+      cashDisbursements: formData.cashDisbursements,
+      endOfDay: formData.endOfDay,
+      cashDeposit: formData.cashDeposit,
+    }).forEach(([section, data]) => {
+      Object.keys(data).forEach((field) => {
+        const type =
+          cashCollectionFields.find((f) => f.field === field)?.type ||
+          cashDisbursementFields.find((f) => f.field === field)?.type ||
+          cashDepositFields.find((f) => f.field === field)?.type ||
+          "number";
+        const value = data[field];
+        if (type === "number" && value < 0 && field !== "variance")
+          newErrors[`${section}.${field}`] = `${field
+            .replace(/([A-Z])/g, " $1")
+            .trim()} cannot be negative.`;
+      });
+    });
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  }, [formData]);
+
+  const handleChange = (e, section, field) => {
+    const { value } = e.target;
+    const type =
+      cashCollectionFields.find((f) => f.field === field)?.type ||
+      cashDisbursementFields.find((f) => f.field === field)?.type ||
+      cashDepositFields.find((f) => f.field === field)?.type ||
+      "number";
+    const newValue = type === "number" ? Number(value) || 0 : value.trim();
+
+    setFormData((prev) => {
+      const updated = { ...prev };
+      if (section === "beginningCash") {
+        updated.beginningCash = {
+          ...prev.beginningCash,
+          [field]: newValue,
+          totalAvailableCash:
+            Number(
+              field === "cashInSafe"
+                ? newValue
+                : prev.beginningCash.cashInSafe || 0
+            ) + Number(prev.beginningCash.previousDayClosing || 0),
+        };
+      } else if (section === "cashCollections") {
+        updated.cashCollections = {
+          ...prev.cashCollections,
+          [field]: newValue,
+          totalCashCollected: cashCollectionFields.reduce(
+            (sum, f) =>
+              sum +
+              Number(
+                f.field === field
+                  ? newValue
+                  : prev.cashCollections[f.field] || 0
+              ),
+            0
+          ),
+        };
+      } else if (section === "cashDisbursements") {
+        updated.cashDisbursements = {
+          ...prev.cashDisbursements,
+          [field]: newValue,
+          totalCashDisbursed: cashDisbursementFields.reduce(
+            (sum, f) =>
+              sum +
+              Number(
+                f.field === field
+                  ? newValue
+                  : prev.cashDisbursements[f.field] || 0
+              ),
+            0
+          ),
+        };
+      } else if (section === "endOfDay") {
+        updated.endOfDay = {
+          ...prev.endOfDay,
+          [field]: newValue,
+          totalAvailableCash: prev.beginningCash.totalAvailableCash,
+          totalCashCollected: prev.cashCollections.totalCashCollected,
+          totalCashDisbursed: prev.cashDisbursements.totalCashDisbursed,
+          expectedCashBalance:
+            prev.beginningCash.totalAvailableCash +
+            prev.cashCollections.totalCashCollected -
+            prev.cashDisbursements.totalCashDisbursed,
+          variance:
+            prev.beginningCash.totalAvailableCash +
+            prev.cashCollections.totalCashCollected -
+            prev.cashDisbursements.totalCashDisbursed -
+            Number(
+              field === "actualCashCounted"
+                ? newValue
+                : prev.endOfDay.actualCashCounted || 0
+            ),
+        };
+      } else if (section === "cashDeposit") {
+        updated.cashDeposit = { ...prev.cashDeposit, [field]: newValue };
+      }
+      return updated;
+    });
+
+    setErrors((prev) => ({ ...prev, [`${section}.${field}`]: "" }));
+    validateForm();
+  };
+
+  const handleBranchChange = (e) => {
+    const selectedBranchId = e.target.value;
+    const selectedBranch = branches.find((b) => b.id === selectedBranchId);
+    setFormData((prev) => ({
+      ...prev,
+      branchId: selectedBranchId,
+      branchName: selectedBranch?.name || "",
+    }));
+    setErrors((prev) => ({ ...prev, branchId: "", branchName: "" }));
+    validateForm();
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!validateForm()) {
+      alert("Please correct form errors before submitting.");
+      return;
+    }
+    setOpenDialog(true);
+  };
+
+  const handleConfirmSubmit = () => {
+    setIsSubmitting(true);
+    setTimeout(() => {
+      console.log("Form submitted:", formData);
+      alert("Report submitted successfully!");
+      setFormData(initialFormData);
+      setErrors({});
+      setIsSubmitting(false);
+      setOpenDialog(false);
+    }, 1000); // Simulate API call delay
+  };
+
+  const handleReset = () => {
+    setFormData(initialFormData);
+    setErrors({});
+    alert("Form has been reset.");
+  };
+
+  const handleDialogClose = () => {
+    setOpenDialog(false);
+  };
+
+  return (
+    <ThemeProvider theme={theme}>
+      <Box
+        sx={{
+          maxWidth: 1200,
+          mx: "auto",
+          p: { xs: 2, md: 4 },
+          bgcolor: "background.default",
+          borderRadius: 3,
+          boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
+          transition: "all 0.3s ease",
+        }}
+        role="form"
+        aria-label="Branch Cash Report Form"
+      >
+        <Typography
+          variant="h4"
+          sx={{
+            mb: 4,
+            textAlign: "center",
+            fontWeight: "bold",
+          }}
+        >
+          Omo Bank Daily Branch Cash Report
+        </Typography>
+        {Object.keys(errors).length > 0 && (
+          <Alert
+            severity="error"
+            sx={{ mb: 3, borderRadius: 2 }}
+            aria-label="Form errors"
+          >
+            <Typography variant="body2">
+              Please correct the following errors:
+            </Typography>
+            <ul style={{ margin: 0, paddingLeft: 20 }}>
+              {Object.entries(errors).map(
+                ([key, message]) =>
+                  message && (
+                    <li key={key}>
+                      <Typography variant="body2">{message}</Typography>
+                    </li>
+                  )
+              )}
+            </ul>
+          </Alert>
+        )}
+        <form onSubmit={handleSubmit} noValidate>
+          <Section
+            title="General Information"
+            description="Provide the date and branch details for the report."
+          >
+            <Grid item xs={12} sm={6}>
+              <Tooltip title="Select the date for this report (within the last 30 days).">
+                <TextField
+                  label="Report Date"
+                  type="date"
+                  value={formData.date}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, date: e.target.value }))
+                  }
+                  required
+                  fullWidth
+                  InputLabelProps={{ shrink: true }}
+                  inputProps={{
+                    max: new Date().toISOString().split("T")[0],
+                    min: new Date(new Date().setDate(new Date().getDate() - 30))
+                      .toISOString()
+                      .split("T")[0],
+                    "aria-required": "true",
+                    "aria-describedby": errors.date ? "date-error" : undefined,
+                    "aria-invalid": !!errors.date,
+                  }}
+                  error={!!errors.date}
+                  helperText={errors.date}
+                  id="date"
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "white" } }}
+                />
+              </Tooltip>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <FormControl fullWidth error={!!errors.branchId}>
+                <InputLabel id="branch-select-label">Branch</InputLabel>
+                <Select
+                  labelId="branch-select-label"
+                  id="branch"
+                  value={formData.branchId}
+                  label="Branch"
+                  onChange={handleBranchChange}
+                  inputProps={{
+                    "aria-describedby": errors.branchId
+                      ? "branchId-error"
+                      : undefined,
+                    "aria-invalid": !!errors.branchId,
+                  }}
+                  sx={{ bgcolor: "white" }}
+                >
+                  <MenuItem value="" disabled>
+                    Select a branch
+                  </MenuItem>
+                  {branches.map((branch) => (
+                    <MenuItem key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+                {errors.branchId && (
+                  <Typography
+                    color="error"
+                    variant="caption"
+                    sx={{ mt: 1, display: "block" }}
+                  >
+                    {errors.branchId}
+                  </Typography>
+                )}
+              </FormControl>
+            </Grid>
+          </Section>
+          <Section
+            title="Beginning Cash Position"
+            description="Enter the cash available at the start of the day."
+          >
+            <Grid item xs={12} sm={4}>
+              <Tooltip title="Enter the previous day's closing cash balance.">
+                <TextField
+                  label="Previous Day’s Closing Cash"
+                  type="number"
+                  step="0.01"
+                  value={formData.beginningCash.previousDayClosing}
+                  onChange={(e) =>
+                    handleChange(e, "beginningCash", "previousDayClosing")
+                  }
+                  fullWidth
+                  error={!!errors["beginningCash.previousDayClosing"]}
+                  helperText={errors["beginningCash.previousDayClosing"]}
+                  inputProps={{
+                    min: 0,
+                    step: 0.01,
+                    "aria-describedby": errors[
+                      "beginningCash.previousDayClosing"
+                    ]
+                      ? "previousDayClosing-error"
+                      : undefined,
+                    "aria-invalid":
+                      !!errors["beginningCash.previousDayClosing"],
+                  }}
+                  id="previousDayClosing"
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "white" } }}
+                />
+              </Tooltip>
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <Tooltip title="Enter the cash available in the safe at opening.">
+                <TextField
+                  label="Cash in Safe (Opening Balance)"
+                  type="number"
+                  step="0.01"
+                  value={formData.beginningCash.cashInSafe}
+                  onChange={(e) =>
+                    handleChange(e, "beginningCash", "cashInSafe")
+                  }
+                  fullWidth
+                  error={!!errors["beginningCash.cashInSafe"]}
+                  helperText={errors["beginningCash.cashInSafe"]}
+                  inputProps={{
+                    min: 0,
+                    step: 0.01,
+                    "aria-describedby": errors["beginningCash.cashInSafe"]
+                      ? "cashInSafe-error"
+                      : undefined,
+                    "aria-invalid": !!errors["beginningCash.cashInSafe"],
+                  }}
+                  id="cashInSafe"
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "white" } }}
+                />
+              </Tooltip>
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField
+                label="Total Available Cash at Opening"
+                type="text"
+                value={formData.beginningCash.totalAvailableCash.toLocaleString(
+                  "en-ET",
+                  { style: "currency", currency: "ETB" }
+                )}
+                disabled
+                fullWidth
+                sx={{ "& .MuiInputBase-root": { bgcolor: "#f5f5f5" } }}
+              />
+            </Grid>
+          </Section>
+          <Section
+            title="Cash Collections"
+            description="Record all cash inflows for the day."
+          >
+            {cashCollectionFields.map(({ label, field, type, tooltip }) => (
+              <Grid item xs={12} sm={6} key={field}>
+                <Tooltip title={tooltip}>
+                  <TextField
+                    label={label}
+                    type={type}
+                    step={type === "number" ? "0.01" : undefined}
+                    value={
+                      type === "number"
+                        ? formData.cashCollections[field]
+                        : formData.cashCollections[field]
+                    }
+                    onChange={(e) => handleChange(e, "cashCollections", field)}
+                    fullWidth
+                    error={!!errors[`cashCollections.${field}`]}
+                    helperText={errors[`cashCollections.${field}`]}
+                    inputProps={{
+                      min: type === "number" ? 0 : undefined,
+                      step: type === "number" ? 0.01 : undefined,
+                      "aria-describedby": errors[`cashCollections.${field}`]
+                        ? `${field}-error`
+                        : undefined,
+                      "aria-invalid": !!errors[`cashCollections.${field}`],
+                    }}
+                    id={field}
+                    sx={{ "& .MuiInputBase-root": { bgcolor: "white" } }}
+                  />
+                </Tooltip>
+              </Grid>
+            ))}
+            <Grid item xs={12}>
+              <TextField
+                label="Total Cash Collected"
+                type="text"
+                value={formData.cashCollections.totalCashCollected.toLocaleString(
+                  "en-ET",
+                  { style: "currency", currency: "ETB" }
+                )}
+                disabled
+                fullWidth
+                sx={{ "& .MuiInputBase-root": { bgcolor: "#f5f5f5" } }}
+              />
+            </Grid>
+          </Section>
+          <Section
+            title="Cash Disbursements"
+            description="Record all cash outflows for the day."
+          >
+            {cashDisbursementFields.map(({ label, field, type, tooltip }) => (
+              <Grid item xs={12} sm={6} key={field}>
+                <Tooltip title={tooltip}>
+                  <TextField
+                    label={label}
+                    type={type}
+                    step={type === "number" ? "0.01" : undefined}
+                    value={
+                      type === "number"
+                        ? formData.cashDisbursements[field]
+                        : formData.cashDisbursements[field]
+                    }
+                    onChange={(e) =>
+                      handleChange(e, "cashDisbursements", field)
+                    }
+                    fullWidth
+                    error={!!errors[`cashDisbursements.${field}`]}
+                    helperText={errors[`cashDisbursements.${field}`]}
+                    inputProps={{
+                      min: type === "number" ? 0 : undefined,
+                      step: type === "number" ? 0.01 : undefined,
+                      "aria-describedby": errors[`cashDisbursements.${field}`]
+                        ? `${field}-error`
+                        : undefined,
+                      "aria-invalid": !!errors[`cashDisbursements.${field}`],
+                    }}
+                    id={field}
+                    sx={{ "& .MuiInputBase-root": { bgcolor: "white" } }}
+                  />
+                </Tooltip>
+              </Grid>
+            ))}
+            <Grid item xs={12}>
+              <TextField
+                label="Total Cash Disbursed"
+                type="text"
+                value={formData.cashDisbursements.totalCashDisbursed.toLocaleString(
+                  "en-ET",
+                  { style: "currency", currency: "ETB" }
+                )}
+                disabled
+                fullWidth
+                sx={{ "& .MuiInputBase-root": { bgcolor: "#f5f5f5" } }}
+              />
+            </Grid>
+          </Section>
+          <Section
+            title="End of Day Cash Position"
+            description="Summarize the cash position at the end of the day."
+          >
+            <Grid item xs={12} sm={4}>
+              <TextField
+                label="Total Available Cash"
+                type="text"
+                value={formData.endOfDay.totalAvailableCash.toLocaleString(
+                  "en-ET",
+                  { style: "currency", currency: "ETB" }
+                )}
+                disabled
+                fullWidth
+                sx={{ "& .MuiInputBase-root": { bgcolor: "#f5f5f5" } }}
+              />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField
+                label="Total Cash Collected"
+                type="text"
+                value={formData.endOfDay.totalCashCollected.toLocaleString(
+                  "en-ET",
+                  { style: "currency", currency: "ETB" }
+                )}
+                disabled
+                fullWidth
+                sx={{ "& .MuiInputBase-root": { bgcolor: "#f5f5f5" } }}
+              />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField
+                label="Total Cash Disbursed"
+                type="text"
+                value={formData.endOfDay.totalCashDisbursed.toLocaleString(
+                  "en-ET",
+                  { style: "currency", currency: "ETB" }
+                )}
+                disabled
+                fullWidth
+                sx={{ "& .MuiInputBase-root": { bgcolor: "#f5f5f5" } }}
+              />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField
+                label="Expected Cash Balance"
+                type="text"
+                value={formData.endOfDay.expectedCashBalance.toLocaleString(
+                  "en-ET",
+                  { style: "currency", currency: "ETB" }
+                )}
+                disabled
+                fullWidth
+                sx={{ "& .MuiInputBase-root": { bgcolor: "#f5f5f5" } }}
+              />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <Tooltip title="Enter the actual cash counted at the end of the day.">
+                <TextField
+                  label="Actual Cash Counted"
+                  type="number"
+                  step="0.01"
+                  value={formData.endOfDay.actualCashCounted}
+                  onChange={(e) =>
+                    handleChange(e, "endOfDay", "actualCashCounted")
+                  }
+                  fullWidth
+                  error={!!errors["endOfDay.actualCashCounted"]}
+                  helperText={errors["endOfDay.actualCashCounted"]}
+                  inputProps={{
+                    min: 0,
+                    step: 0.01,
+                    "aria-describedby": errors["endOfDay.actualCashCounted"]
+                      ? "actualCashCounted-error"
+                      : undefined,
+                    "aria-invalid": !!errors["endOfDay.actualCashCounted"],
+                  }}
+                  id="actualCashCounted"
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "white" } }}
+                />
+              </Tooltip>
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField
+                label="Variance"
+                type="text"
+                value={formData.endOfDay.variance.toLocaleString("en-ET", {
+                  style: "currency",
+                  currency: "ETB",
+                })}
+                disabled
+                fullWidth
+                sx={{ "& .MuiInputBase-root": { bgcolor: "#f5f5f5" } }}
+              />
+            </Grid>
+            <Grid item xs={12}>
+              <Tooltip title="Explain any variance between expected and actual cash. Required if variance is not zero.">
+                <TextField
+                  label="Variance Explanation"
+                  value={formData.endOfDay.varianceExplanation}
+                  onChange={(e) =>
+                    handleChange(e, "endOfDay", "varianceExplanation")
+                  }
+                  fullWidth
+                  multiline
+                  rows={4}
+                  inputProps={{
+                    maxLength: 500,
+                    "aria-describedby": errors["endOfDay.varianceExplanation"]
+                      ? "varianceExplanation-error"
+                      : undefined,
+                    "aria-invalid": !!errors["endOfDay.varianceExplanation"],
+                  }}
+                  error={!!errors["endOfDay.varianceExplanation"]}
+                  helperText={errors["endOfDay.varianceExplanation"]}
+                  id="varianceExplanation"
+                  sx={{ "& .MuiInputBase-root": { bgcolor: "white" } }}
+                />
+              </Tooltip>
+            </Grid>
+          </Section>
+          <Section
+            title="Cash Deposit to Central Account"
+            description="Record details of the cash deposited to the central account."
+          >
+            {cashDepositFields.map(({ label, field, type, tooltip }) => (
+              <Grid item xs={12} sm={6} key={field}>
+                <Tooltip title={tooltip}>
+                  <TextField
+                    label={label}
+                    type={type}
+                    step={type === "number" ? "0.01" : undefined}
+                    value={
+                      type === "number"
+                        ? formData.cashDeposit[field]
+                        : formData.cashDeposit[field]
+                    }
+                    onChange={(e) => handleChange(e, "cashDeposit", field)}
+                    fullWidth
+                    error={!!errors[`cashDeposit.${field}`]}
+                    helperText={errors[`cashDeposit.${field}`]}
+                    inputProps={{
+                      min: type === "number" ? 0 : undefined,
+                      step: type === "number" ? 0.01 : undefined,
+                      maxLength: type === "text" ? 100 : undefined,
+                      "aria-describedby": errors[`cashDeposit.${field}`]
+                        ? `${field}-error`
+                        : undefined,
+                      "aria-invalid": !!errors[`cashDeposit.${field}`],
+                    }}
+                    id={field}
+                    sx={{ "& .MuiInputBase-root": { bgcolor: "white" } }}
+                  />
+                </Tooltip>
+              </Grid>
+            ))}
+          </Section>
+          <StyledSection elevation={3}>
+            <CardContent>
+              <Typography variant="h6" sx={{ mb: 1, fontWeight: "bold" }}>
+                Summary Preview
+              </Typography>
+              <Divider sx={{ mb: 2 }} />
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="body1">
+                    <strong>Total Collected:</strong>{" "}
+                    {formData.cashCollections.totalCashCollected.toLocaleString(
+                      "en-ET",
+                      { style: "currency", currency: "ETB" }
+                    )}
+                  </Typography>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="body1">
+                    <strong>Total Disbursed:</strong>{" "}
+                    {formData.cashDisbursements.totalCashDisbursed.toLocaleString(
+                      "en-ET",
+                      { style: "currency", currency: "ETB" }
+                    )}
+                  </Typography>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="body1">
+                    <strong>Expected Balance:</strong>{" "}
+                    {formData.endOfDay.expectedCashBalance.toLocaleString(
+                      "en-ET",
+                      { style: "currency", currency: "ETB" }
+                    )}
+                  </Typography>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="body1">
+                    <strong>Actual Balance:</strong>{" "}
+                    {formData.endOfDay.actualCashCounted.toLocaleString(
+                      "en-ET",
+                      { style: "currency", currency: "ETB" }
+                    )}
+                  </Typography>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="body1">
+                    <strong>Variance:</strong>{" "}
+                    {formData.endOfDay.variance.toLocaleString("en-ET", {
+                      style: "currency",
+                      currency: "ETB",
+                    })}
+                    {formData.endOfDay.variance !== 0 &&
+                      ` (Explanation: ${
+                        formData.endOfDay.varianceExplanation || "Pending"
+                      })`}
+                  </Typography>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Typography variant="body1">
+                    <strong>Deposited:</strong>{" "}
+                    {formData.cashDeposit.amountDeposited.toLocaleString(
+                      "en-ET",
+                      { style: "currency", currency: "ETB" }
+                    )}
+                  </Typography>
+                </Grid>
+              </Grid>
+            </CardContent>
+          </StyledSection>
+          <Box
+            sx={{ display: "flex", justifyContent: "flex-end", mt: 4, gap: 2 }}
+          >
+            <Button
+              variant="outlined"
+              color="secondary"
+              onClick={handleReset}
+              aria-label="Reset form"
+              sx={{ borderRadius: 8 }}
+            >
+              Reset Form
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              color="primary"
+              disabled={
+                Object.keys(errors).length > 0 ||
+                !formData.branchId ||
+                isSubmitting
+              }
+              aria-label="Submit report"
+              startIcon={isSubmitting ? <CircularProgress size={20} /> : null}
+              sx={{ borderRadius: 8 }}
+            >
+              {isSubmitting ? "Submitting..." : "Submit Report"}
+            </Button>
+          </Box>
+        </form>
+        <Dialog
+          open={openDialog}
+          onClose={handleDialogClose}
+          aria-labelledby="confirm-submit-dialog"
+          aria-describedby="confirm-submit-description"
+        >
+          <DialogTitle id="confirm-submit-dialog">
+            Confirm Report Submission
+          </DialogTitle>
+          <DialogContent>
+            <DialogContentText id="confirm-submit-description">
+              Are you sure you want to submit the daily cash report for{" "}
+              {formData.branchName || "the selected branch"} on {formData.date}?
+              Please review all entries before confirming.
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={handleDialogClose}
+              color="secondary"
+              aria-label="Cancel submission"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleConfirmSubmit}
+              color="primary"
+              variant="contained"
+              disabled={isSubmitting}
+              aria-label="Confirm submission"
+            >
+              Confirm
+            </Button>
+          </DialogActions>
+        </Dialog>
+      </Box>
+    </ThemeProvider>
+  );
+};
+
+export default DailyBranchCashReport;

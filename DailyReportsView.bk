@@ -1,0 +1,960 @@
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
+import {
+  Box,
+  CircularProgress,
+  Alert,
+  Typography,
+  Card,
+  CardContent,
+  Grid,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  Pagination,
+  TextField,
+  Button,
+  AppBar,
+  Toolbar,
+  IconButton,
+  Collapse,
+  Divider,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Paper,
+  ToggleButtonGroup,
+  ToggleButton,
+  Tooltip,
+  Skeleton, // Added Skeleton import
+} from "@mui/material";
+import { Bar } from "react-chartjs-2";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip as ChartTooltip,
+  Legend,
+} from "chart.js";
+import { useTable, useSortBy } from "react-table";
+import moment from "moment";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import GetAppIcon from "@mui/icons-material/GetApp";
+import jsPDF from "jspdf";
+import "jspdf-autotable";
+import * as XLSX from "xlsx";
+
+// Register Chart.js components
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  ChartTooltip,
+  Legend
+);
+
+// Constants
+const PAGE_LIMIT = 10;
+
+// Mock data (replace with API fetch in a real application)
+const mockReports = [
+  {
+    _id: "1",
+    date: "2025-09-04",
+    branchId: "1",
+    branchName: "Branch 1",
+    beginningCash: {
+      previousDayClosing: 5000,
+      cashInSafe: 2000,
+      totalAvailableCash: 7000,
+    },
+    cashCollections: {
+      customerDeposits: 10000,
+      loanRepaymentsProgram: 5000,
+      loanRepaymentsBusiness: 3000,
+      loanRepaymentsWrittenOff: 1000,
+      serviceFees: 500,
+      otherCollections: 200,
+      totalCashCollected: 19700,
+    },
+    cashDisbursements: {
+      cashWithdrawals: 4000,
+      loanDisbursementsProgram: 3000,
+      loanDisbursementsBusiness: 2000,
+      loanDisbursementsWrittenOff: 500,
+      expensePayments: 1000,
+      otherDisbursements: 300,
+      totalCashDisbursed: 10800,
+    },
+    endOfDay: {
+      totalAvailableCash: 7000,
+      totalCashCollected: 19700,
+      totalCashDisbursed: 10800,
+      expectedCashBalance: 15900,
+      actualCashCounted: 15800,
+      variance: -100,
+      varianceExplanation: "Minor counting error during close.",
+    },
+    cashDeposit: {
+      depositSlipNo: "DS12345",
+      bankName: "Omo Bank",
+      accountNo: "123456789",
+      amountDeposited: 15000,
+      depositedBy: "John Doe",
+    },
+  },
+  // Add more mock reports as needed
+];
+
+// Component
+const BranchCashReportViewer = () => {
+  const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [branches] = useState([
+    { id: "1", name: "Branch 1" },
+    { id: "2", name: "Branch 2" },
+    { id: "3", name: "Branch 3" },
+    { id: "4", name: "Head Office" },
+    { id: "5", name: "District 1" },
+    { id: "6", name: "District 2" },
+    { id: "7", name: "District 3" },
+  ]);
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState({
+    startDate: moment().subtract(7, "days").format("YYYY-MM-DD"),
+    endDate: moment().format("YYYY-MM-DD"),
+    branchId: "",
+  });
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [expandedReport, setExpandedReport] = useState(null);
+  const [viewMode, setViewMode] = useState("table");
+  const chartRefs = useRef({});
+
+  // Fetch reports (mocked for now)
+  const fetchReports = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    try {
+      // Simulate API fetch with mock data
+      const filteredReports = mockReports.filter((report) => {
+        const withinDateRange =
+          moment(report.date).isSameOrAfter(filters.startDate) &&
+          moment(report.date).isSameOrBefore(filters.endDate);
+        const matchesBranch = filters.branchId
+          ? report.branchId === filters.branchId
+          : true;
+        return withinDateRange && matchesBranch;
+      });
+      const startIndex = (page - 1) * PAGE_LIMIT;
+      const paginatedReports = filteredReports.slice(
+        startIndex,
+        startIndex + PAGE_LIMIT
+      );
+      setReports(paginatedReports);
+      setTotalPages(Math.ceil(filteredReports.length / PAGE_LIMIT) || 1);
+    } catch (err) {
+      setError("Failed to load reports.");
+      setReports([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [filters, page]);
+
+  // Chart data for report metrics
+  const getReportChartData = useCallback(
+    (report) => ({
+      labels: ["Beginning Cash", "Collections", "Disbursements", "Deposit"],
+      datasets: [
+        {
+          label: "Cash Amounts",
+          data: [
+            report.beginningCash?.totalAvailableCash || 0,
+            report.cashCollections?.totalCashCollected || 0,
+            report.cashDisbursements?.totalCashDisbursed || 0,
+            report.cashDeposit?.amountDeposited || 0,
+          ],
+          backgroundColor: ["#4caf50", "#2196f3", "#f44336", "#ff9800"],
+          borderColor: ["#388e3c", "#1976d2", "#d32f2f", "#f57c00"],
+          borderWidth: 1,
+        },
+      ],
+    }),
+    []
+  );
+
+  // Summary statistics
+  const getSummaryStats = useMemo(() => {
+    const totalReports = reports.length;
+    const totalVariance = reports.reduce(
+      (sum, report) => sum + (report.endOfDay?.variance || 0),
+      0
+    );
+    const averageVariance = totalReports > 0 ? totalVariance / totalReports : 0;
+    const highVarianceCount = reports.filter(
+      (report) => Math.abs(report.endOfDay?.variance || 0) > 1000
+    ).length;
+
+    return {
+      totalReports,
+      averageVariance: Number(averageVariance.toFixed(2)),
+      highVarianceCount,
+    };
+  }, [reports]);
+
+  // Excel export data
+  const excelData = useMemo(
+    () =>
+      reports.map((report) => ({
+        Date: moment(report.date).format("YYYY-MM-DD"),
+        Branch: report.branchName || "N/A",
+        BeginningCash: report.beginningCash?.totalAvailableCash || 0,
+        Collections: report.cashCollections?.totalCashCollected || 0,
+        Disbursements: report.cashDisbursements?.totalCashDisbursed || 0,
+        EndOfDayBalance: report.endOfDay?.expectedCashBalance || 0,
+        Variance: report.endOfDay?.variance || 0,
+        VarianceExplanation: report.endOfDay?.varianceExplanation || "N/A",
+        DepositSlipNo: report.cashDeposit?.depositSlipNo || "N/A",
+        BankName: report.cashDeposit?.bankName || "N/A",
+        AccountNo: report.cashDeposit?.accountNo || "N/A",
+        AmountDeposited: report.cashDeposit?.amountDeposited || 0,
+        DepositedBy: report.cashDeposit?.depositedBy || "N/A",
+      })),
+    [reports]
+  );
+
+  // Excel export
+  const exportToExcel = useCallback(() => {
+    try {
+      if (excelData.length === 0) {
+        alert("No data to export.");
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(excelData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Branch Cash Reports");
+      XLSX.writeFile(
+        wb,
+        `branch_cash_reports_${moment().format("YYYYMMDD")}.xlsx`
+      );
+      alert("Excel exported successfully");
+    } catch (error) {
+      alert("Failed to export Excel.");
+    }
+  }, [excelData]);
+
+  // PDF export
+  const exportToPDF = useCallback(() => {
+    try {
+      const doc = new jsPDF();
+      doc.setFontSize(16);
+      doc.text("Omo Bank Branch Cash Reports", 14, 20);
+      doc.setFontSize(10);
+      doc.autoTable({
+        startY: 30,
+        head: [
+          [
+            "Date",
+            "Branch",
+            "Collections",
+            "Disbursements",
+            "Variance",
+            "Deposit",
+          ],
+        ],
+        body: reports.map((r) => [
+          moment(r.date).format("YYYY-MM-DD"),
+          r.branchName || "N/A",
+          `ETB ${Number(
+            r.cashCollections?.totalCashCollected || 0
+          ).toLocaleString("en-ET")}`,
+          `ETB ${Number(
+            r.cashDisbursements?.totalCashDisbursed || 0
+          ).toLocaleString("en-ET")}`,
+          `ETB ${Number(r.endOfDay?.variance || 0).toLocaleString("en-ET")}`,
+          `ETB ${Number(r.cashDeposit?.amountDeposited || 0).toLocaleString(
+            "en-ET"
+          )}`,
+        ]),
+        styles: { fontSize: 8 },
+        headStyles: { fillColor: [0, 173, 239] },
+        alternateRowStyles: { fillColor: [240, 240, 240] },
+      });
+      doc.save(`branch_cash_reports_${moment().format("YYYYMMDD")}.pdf`);
+      alert("PDF exported successfully");
+    } catch (error) {
+      alert("Failed to export PDF.");
+    }
+  }, [reports]);
+
+  // Chart options
+  const chartOptions = useMemo(
+    () => ({
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "top" },
+        title: { display: true, text: "Cash Report Metrics" },
+        tooltip: {
+          callbacks: {
+            label: (context) =>
+              `ETB ${Number(context.raw || 0).toLocaleString("en-ET")}`,
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: "Amount (ETB)" },
+        },
+      },
+    }),
+    []
+  );
+
+  // Table columns
+  const columns = useMemo(
+    () => [
+      {
+        Header: "Date",
+        accessor: "date",
+        Cell: ({ value }) => moment(value).format("YYYY-MM-DD"),
+      },
+      {
+        Header: "Branch",
+        accessor: "branchName",
+        Cell: ({ value }) => value || "N/A",
+      },
+      {
+        Header: "Beginning Cash",
+        accessor: "beginningCash.totalAvailableCash",
+        Cell: ({ value }) =>
+          `ETB ${Number(value || 0).toLocaleString("en-ET")}`,
+      },
+      {
+        Header: "Collections",
+        accessor: "cashCollections.totalCashCollected",
+        Cell: ({ value }) =>
+          `ETB ${Number(value || 0).toLocaleString("en-ET")}`,
+      },
+      {
+        Header: "Disbursements",
+        accessor: "cashDisbursements.totalCashDisbursed",
+        Cell: ({ value }) =>
+          `ETB ${Number(value || 0).toLocaleString("en-ET")}`,
+      },
+      {
+        Header: "End of Day Balance",
+        accessor: "endOfDay.expectedCashBalance",
+        Cell: ({ value }) =>
+          `ETB ${Number(value || 0).toLocaleString("en-ET")}`,
+      },
+      {
+        Header: "Variance",
+        accessor: "endOfDay.variance",
+        Cell: ({ value }) =>
+          `ETB ${Number(value || 0).toLocaleString("en-ET")}`,
+      },
+    ],
+    []
+  );
+
+  const filteredReports = useMemo(
+    () =>
+      search
+        ? reports.filter((r) =>
+            (r.branchName || "").toLowerCase().includes(search.toLowerCase())
+          )
+        : reports,
+    [reports, search]
+  );
+
+  const { getTableProps, getTableBodyProps, headerGroups, rows, prepareRow } =
+    useTable({ columns, data: filteredReports }, useSortBy);
+
+  // Data fetching
+  useEffect(() => {
+    fetchReports();
+    return () => {
+      Object.values(chartRefs.current).forEach((chart) => {
+        if (chart?.destroy) chart.destroy();
+      });
+      chartRefs.current = {};
+    };
+  }, [fetchReports]);
+
+  // Handlers
+  const handleBranchChange = (event) => {
+    setFilters((prev) => ({ ...prev, branchId: event.target.value }));
+    setPage(1);
+  };
+
+  const handleStartDateChange = (event) => {
+    const value = event.target.value;
+    if (moment(value).isValid()) {
+      setFilters((prev) => ({ ...prev, startDate: value }));
+      setPage(1);
+    }
+  };
+
+  const handleEndDateChange = (event) => {
+    const value = event.target.value;
+    if (moment(value).isValid()) {
+      setFilters((prev) => ({ ...prev, endDate: value }));
+      setPage(1);
+    }
+  };
+
+  const handlePageChange = (event, value) => {
+    setPage(value);
+  };
+
+  const handleViewModeChange = (event, newView) => {
+    if (newView) {
+      setViewMode(newView);
+    }
+  };
+
+  const handleRetry = () => {
+    setError(null);
+    fetchReports();
+  };
+
+  const toggleReportDetails = (reportId) => {
+    setExpandedReport((prev) => (prev === reportId ? null : reportId));
+  };
+
+  return (
+    <Box sx={{ p: { xs: 2, md: 3 }, bgcolor: "#f5f5f5", minHeight: "100vh" }}>
+      <AppBar position="sticky" color="default" elevation={1}>
+        <Toolbar>
+          <Typography variant="h5" sx={{ flexGrow: 1, fontWeight: 500 }}>
+            Omo Bank Branch Cash Reports Dashboard
+          </Typography>
+          <Tooltip title="Export to Excel">
+            <span>
+              <Button
+                variant="outlined"
+                startIcon={<GetAppIcon />}
+                onClick={exportToExcel}
+                aria-label="Export reports to Excel"
+                disabled={reports.length === 0 || loading}
+              >
+                Excel
+              </Button>
+            </span>
+          </Tooltip>
+          <Tooltip title="Export to PDF">
+            <span>
+              <Button
+                variant="outlined"
+                startIcon={<GetAppIcon />}
+                onClick={exportToPDF}
+                aria-label="Export reports to PDF"
+                disabled={reports.length === 0 || loading}
+              >
+                PDF
+              </Button>
+            </span>
+          </Tooltip>
+          <Tooltip title="Refresh Reports">
+            <span>
+              <IconButton
+                onClick={fetchReports}
+                aria-label="Refresh reports"
+                disabled={loading}
+              >
+                <RefreshIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Toolbar>
+      </AppBar>
+
+      <Box sx={{ mt: 3 }}>
+        <Card sx={{ mb: 3, p: 2, boxShadow: 2 }}>
+          <Typography variant="h6" gutterBottom>
+            Filters
+          </Typography>
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={3}>
+              <FormControl fullWidth variant="outlined">
+                <InputLabel id="branch-select-label">Select Branch</InputLabel>
+                <Select
+                  labelId="branch-select-label"
+                  value={filters.branchId}
+                  label="Select Branch"
+                  onChange={handleBranchChange}
+                  aria-label="Select branch"
+                  disabled={branches.length === 0 || loading}
+                >
+                  <MenuItem value="">All Branches</MenuItem>
+                  {branches.map((branch) => (
+                    <MenuItem key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid item xs={12} sm={3}>
+              <TextField
+                label="Search Branch"
+                value={search}
+                onChange={(e) => setSearch(e.target.value.trim())}
+                fullWidth
+                variant="outlined"
+                aria-label="Search by branch name"
+                disabled={loading}
+              />
+            </Grid>
+            <Grid item xs={12} sm={3}>
+              <TextField
+                label="Start Date"
+                type="date"
+                value={filters.startDate}
+                onChange={handleStartDateChange}
+                fullWidth
+                variant="outlined"
+                InputLabelProps={{ shrink: true }}
+                inputProps={{ max: filters.endDate }}
+                aria-label="Select start date"
+                disabled={loading}
+              />
+            </Grid>
+            <Grid item xs={12} sm={3}>
+              <TextField
+                label="End Date"
+                type="date"
+                value={filters.endDate}
+                onChange={handleEndDateChange}
+                fullWidth
+                variant="outlined"
+                InputLabelProps={{ shrink: true }}
+                inputProps={{ min: filters.startDate }}
+                aria-label="Select end date"
+                disabled={loading}
+              />
+            </Grid>
+          </Grid>
+        </Card>
+
+        <Grid container spacing={3} sx={{ mb: 3 }}>
+          <Grid item xs={12} md={4}>
+            <Card sx={{ p: 2, boxShadow: 2 }}>
+              <Typography variant="h6" gutterBottom>
+                Summary Statistics
+              </Typography>
+              <Divider sx={{ mb: 2 }} />
+              {loading ? (
+                <>
+                  <Skeleton variant="text" width="60%" sx={{ mb: 1 }} />
+                  <Skeleton variant="text" width="60%" sx={{ mb: 1 }} />
+                  <Skeleton variant="text" width="60%" />
+                </>
+              ) : (
+                <>
+                  <Typography variant="body1">
+                    Total Reports: {getSummaryStats.totalReports}
+                  </Typography>
+                  <Typography variant="body1">
+                    Average Variance: ETB{" "}
+                    {getSummaryStats.averageVariance.toLocaleString("en-ET")}
+                  </Typography>
+                  <Typography variant="body1">
+                    High Variance Reports: {getSummaryStats.highVarianceCount}
+                  </Typography>
+                </>
+              )}
+            </Card>
+          </Grid>
+        </Grid>
+
+        <Card sx={{ mb: 3, p: 2, boxShadow: 2 }}>
+          <ToggleButtonGroup
+            value={viewMode}
+            exclusive
+            onChange={handleViewModeChange}
+            aria-label="View mode toggle"
+            size="small"
+            sx={{ mb: 2 }}
+          >
+            <ToggleButton value="chart" aria-label="Chart view">
+              Chart View
+            </ToggleButton>
+            <ToggleButton value="table" aria-label="Table view">
+              Table View
+            </ToggleButton>
+          </ToggleButtonGroup>
+
+          {loading && (
+            <Box sx={{ p: 3, textAlign: "center" }}>
+              <CircularProgress />
+              <Typography sx={{ mt: 2 }}>Loading reports...</Typography>
+            </Box>
+          )}
+
+          {error && (
+            <Alert
+              severity="error"
+              sx={{ mb: 3 }}
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={handleRetry}
+                  disabled={loading}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              {error}
+            </Alert>
+          )}
+
+          {!loading && !error && filteredReports.length === 0 && (
+            <Typography variant="body1" sx={{ textAlign: "center", mt: 4 }}>
+              No reports found for the specified criteria.
+            </Typography>
+          )}
+
+          {!loading &&
+            !error &&
+            filteredReports.length > 0 &&
+            viewMode === "chart" && (
+              <Grid container spacing={3}>
+                {filteredReports.map((report) => (
+                  <Grid item xs={12} md={6} key={report._id}>
+                    <Card
+                      sx={{ transition: "0.3s", "&:hover": { boxShadow: 6 } }}
+                    >
+                      <CardContent>
+                        <Typography variant="h6" gutterBottom>
+                          {report.branchName || "N/A"}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Date: {moment(report.date).format("YYYY-MM-DD")}
+                        </Typography>
+                        <Box sx={{ height: 200, mt: 2 }}>
+                          <Bar
+                            ref={(ref) => {
+                              chartRefs.current[report._id] =
+                                ref?.chartInstance;
+                            }}
+                            data={getReportChartData(report)}
+                            options={chartOptions}
+                          />
+                        </Box>
+                        <Divider sx={{ my: 2 }} />
+                        <Button
+                          endIcon={
+                            expandedReport === report._id ? (
+                              <ExpandLessIcon />
+                            ) : (
+                              <ExpandMoreIcon />
+                            )
+                          }
+                          onClick={() => toggleReportDetails(report._id)}
+                          size="small"
+                          aria-label={
+                            expandedReport === report._id
+                              ? `Hide details for report ${report._id}`
+                              : `Show details for report ${report._id}`
+                          }
+                        >
+                          {expandedReport === report._id
+                            ? "Hide Details"
+                            : "Show Details"}
+                        </Button>
+                        <Collapse in={expandedReport === report._id}>
+                          <Box sx={{ mt: 2 }}>
+                            <Typography variant="body2">
+                              <strong>Beginning Cash:</strong>
+                              <ul>
+                                <li>
+                                  Previous Day Closing: ETB{" "}
+                                  {Number(
+                                    report.beginningCash?.previousDayClosing ||
+                                      0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Cash in Safe: ETB{" "}
+                                  {Number(
+                                    report.beginningCash?.cashInSafe || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Total Available: ETB{" "}
+                                  {Number(
+                                    report.beginningCash?.totalAvailableCash ||
+                                      0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                              </ul>
+                            </Typography>
+                            <Typography variant="body2">
+                              <strong>Cash Collections:</strong>
+                              <ul>
+                                <li>
+                                  Customer Deposits: ETB{" "}
+                                  {Number(
+                                    report.cashCollections?.customerDeposits ||
+                                      0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Loan Repayments (Program): ETB{" "}
+                                  {Number(
+                                    report.cashCollections
+                                      ?.loanRepaymentsProgram || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Loan Repayments (Business): ETB{" "}
+                                  {Number(
+                                    report.cashCollections
+                                      ?.loanRepaymentsBusiness || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Loan Repayments (Written Off): ETB{" "}
+                                  {Number(
+                                    report.cashCollections
+                                      ?.loanRepaymentsWrittenOff || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Service Fees: ETB{" "}
+                                  {Number(
+                                    report.cashCollections?.serviceFees || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Other Collections: ETB{" "}
+                                  {Number(
+                                    report.cashCollections?.otherCollections ||
+                                      0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Total Collected: ETB{" "}
+                                  {Number(
+                                    report.cashCollections
+                                      ?.totalCashCollected || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                              </ul>
+                            </Typography>
+                            <Typography variant="body2">
+                              <strong>Cash Disbursements:</strong>
+                              <ul>
+                                <li>
+                                  Cash Withdrawals: ETB{" "}
+                                  {Number(
+                                    report.cashDisbursements?.cashWithdrawals ||
+                                      0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Loan Disbursements (Program): ETB{" "}
+                                  {Number(
+                                    report.cashDisbursements
+                                      ?.loanDisbursementsProgram || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Loan Disbursements (Business): ETB{" "}
+                                  {Number(
+                                    report.cashDisbursements
+                                      ?.loanDisbursementsBusiness || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Loan Disbursements (Written Off): ETB{" "}
+                                  {Number(
+                                    report.cashDisbursements
+                                      ?.loanDisbursementsWrittenOff || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Expense Payments: ETB{" "}
+                                  {Number(
+                                    report.cashDisbursements?.expensePayments ||
+                                      0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Other Disbursements: ETB{" "}
+                                  {Number(
+                                    report.cashDisbursements
+                                      ?.otherDisbursements || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Total Disbursed: ETB{" "}
+                                  {Number(
+                                    report.cashDisbursements
+                                      ?.totalCashDisbursed || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                              </ul>
+                            </Typography>
+                            <Typography variant="body2">
+                              <strong>End of Day:</strong>
+                              <ul>
+                                <li>
+                                  Expected Balance: ETB{" "}
+                                  {Number(
+                                    report.endOfDay?.expectedCashBalance || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Actual Cash: ETB{" "}
+                                  {Number(
+                                    report.endOfDay?.actualCashCounted || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Variance: ETB{" "}
+                                  {Number(
+                                    report.endOfDay?.variance || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Variance Explanation:{" "}
+                                  {report.endOfDay?.varianceExplanation ||
+                                    "N/A"}
+                                </li>
+                              </ul>
+                            </Typography>
+                            <Typography variant="body2">
+                              <strong>Cash Deposit:</strong>
+                              <ul>
+                                <li>
+                                  Deposit Slip No:{" "}
+                                  {report.cashDeposit?.depositSlipNo || "N/A"}
+                                </li>
+                                <li>
+                                  Bank Name:{" "}
+                                  {report.cashDeposit?.bankName || "N/A"}
+                                </li>
+                                <li>
+                                  Account No:{" "}
+                                  {report.cashDeposit?.accountNo || "N/A"}
+                                </li>
+                                <li>
+                                  Amount Deposited: ETB{" "}
+                                  {Number(
+                                    report.cashDeposit?.amountDeposited || 0
+                                  ).toLocaleString("en-ET")}
+                                </li>
+                                <li>
+                                  Deposited By:{" "}
+                                  {report.cashDeposit?.depositedBy || "N/A"}
+                                </li>
+                              </ul>
+                            </Typography>
+                          </Box>
+                        </Collapse>
+                      </CardContent>
+                    </Card>
+                  </Grid>
+                ))}
+              </Grid>
+            )}
+
+          {!loading &&
+            !error &&
+            filteredReports.length > 0 &&
+            viewMode === "table" && (
+              <TableContainer component={Paper}>
+                <Table
+                  {...getTableProps()}
+                  sx={{ minWidth: 650 }}
+                  aria-label="Reports table"
+                >
+                  <TableHead>
+                    {headerGroups.map((headerGroup) => (
+                      <TableRow {...headerGroup.getHeaderGroupProps()}>
+                        {headerGroup.headers.map((column) => (
+                          <TableCell
+                            {...column.getHeaderProps(
+                              column.getSortByToggleProps()
+                            )}
+                            sx={{ fontWeight: "bold", py: 1.5 }}
+                          >
+                            {column.render("Header")}
+                            {column.isSorted
+                              ? column.isSortedDesc
+                                ? " ↓"
+                                : " ↑"
+                              : ""}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableHead>
+                  <TableBody {...getTableBodyProps()}>
+                    {rows.map((row) => {
+                      prepareRow(row);
+                      return (
+                        <TableRow
+                          {...row.getRowProps()}
+                          sx={{
+                            backgroundColor:
+                              Math.abs(row.original.endOfDay?.variance || 0) >
+                              1000
+                                ? "#ffebee"
+                                : "inherit",
+                          }}
+                        >
+                          {row.cells.map((cell) => (
+                            <TableCell {...cell.getCellProps()} sx={{ py: 1 }}>
+                              {cell.render("Cell")}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+        </Card>
+
+        {totalPages > 1 && (
+          <Box sx={{ mt: 4, display: "flex", justifyContent: "center" }}>
+            <Pagination
+              count={totalPages}
+              page={page}
+              onChange={handlePageChange}
+              color="primary"
+              size="large"
+              aria-label="Pagination for reports"
+              disabled={loading}
+            />
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
+};
+
+export default BranchCashReportViewer;

@@ -1,0 +1,392 @@
+import React, { useState, useEffect } from "react";
+import "./DailyBranchCashReport.css"; // Assuming a CSS file for styling
+
+const DailyBranchCashReport = () => {
+  // State for Section 1: Beginning Cash Position
+  const [previousClosingCash, setPreviousClosingCash] = useState(0);
+  const [cashInSafeOpening, setCashInSafeOpening] = useState(0);
+  const [totalAvailableOpening, setTotalAvailableOpening] = useState(0);
+
+  // State for Section 2: Cash Collections
+  const [customerDeposits, setCustomerDeposits] = useState(0);
+  const [loanRepaymentsProgram, setLoanRepaymentsProgram] = useState(0);
+  const [loanRepaymentsBusiness, setLoanRepaymentsBusiness] = useState(0);
+  const [loanRepaymentsWrittenOff, setLoanRepaymentsWrittenOff] = useState(0);
+  const [serviceFees, setServiceFees] = useState(0);
+  const [otherCollections, setOtherCollections] = useState(0);
+  const [totalCashCollected, setTotalCashCollected] = useState(0);
+
+  // State for Section 3: Cash Disbursements
+  const [cashWithdrawals, setCashWithdrawals] = useState(0);
+  const [loanDisbursementsProgram, setLoanDisbursementsProgram] = useState(0);
+  const [loanDisbursementsBusiness, setLoanDisbursementsBusiness] = useState(0);
+  const [loanDisbursementsWrittenOff, setLoanDisbursementsWrittenOff] =
+    useState(0);
+  const [expensePayments, setExpensePayments] = useState(0);
+  const [otherDisbursements, setOtherDisbursements] = useState(0);
+  const [totalCashDisbursed, setTotalCashDisbursed] = useState(0);
+
+  // State for Section 4: End of Day Cash Position
+  const [expectedCashBalance, setExpectedCashBalance] = useState(0);
+  const [actualCashCounted, setActualCashCounted] = useState(0);
+  const [variance, setVariance] = useState(0);
+  const [varianceExplanation, setVarianceExplanation] = useState("");
+
+  // State for Section 5: Cash Deposit to Central Account
+  const [depositSlipNo, setDepositSlipNo] = useState("");
+  const [bankName, setBankName] = useState("");
+  const [accountNo, setAccountNo] = useState("");
+  const [amountDeposited, setAmountDeposited] = useState(0);
+  const [depositedBy, setDepositedBy] = useState("");
+
+  // Calculate totals on changes
+  useEffect(() => {
+    // Section 1
+    setTotalAvailableOpening(previousClosingCash + cashInSafeOpening);
+
+    // Section 2
+    setTotalCashCollected(
+      customerDeposits +
+        loanRepaymentsProgram +
+        loanRepaymentsBusiness +
+        loanRepaymentsWrittenOff +
+        serviceFees +
+        otherCollections
+    );
+
+    // Section 3
+    setTotalCashDisbursed(
+      cashWithdrawals +
+        loanDisbursementsProgram +
+        loanDisbursementsBusiness +
+        loanDisbursementsWrittenOff +
+        expensePayments +
+        otherDisbursements
+    );
+
+    // Section 4
+    setExpectedCashBalance(
+      totalAvailableOpening + totalCashCollected - totalCashDisbursed
+    );
+    setVariance(expectedCashBalance - actualCashCounted);
+  }, [
+    previousClosingCash,
+    cashInSafeOpening,
+    customerDeposits,
+    loanRepaymentsProgram,
+    loanRepaymentsBusiness,
+    loanRepaymentsWrittenOff,
+    serviceFees,
+    otherCollections,
+    cashWithdrawals,
+    loanDisbursementsProgram,
+    loanDisbursementsBusiness,
+    loanDisbursementsWrittenOff,
+    expensePayments,
+    otherDisbursements,
+    totalAvailableOpening,
+    totalCashCollected,
+    totalCashDisbursed,
+    actualCashCounted,
+    expectedCashBalance,
+  ]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    // Here you would typically send data to backend (e.g., via Axios to Express/Node API)
+    console.log("Form submitted:", {
+      // All state values...
+      previousClosingCash,
+      // etc.
+    });
+    alert("Report submitted successfully!"); // Placeholder for submission feedback
+  };
+
+  return (
+    <div className="report-container">
+      <h1>Omo Bank Daily Branch Cash Report</h1>
+      <form onSubmit={handleSubmit}>
+        {/* Section 1 */}
+        <section className="report-section">
+          <h2>Section 1: Beginning Cash Position</h2>
+          <div className="form-group">
+            <label>Previous Day’s Closing Cash</label>
+            <input
+              type="number"
+              value={previousClosingCash}
+              onChange={(e) =>
+                setPreviousClosingCash(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Cash in Safe (Opening Balance)</label>
+            <input
+              type="number"
+              value={cashInSafeOpening}
+              onChange={(e) =>
+                setCashInSafeOpening(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group calculated">
+            <label>Total Available Cash at Opening</label>
+            <span>{totalAvailableOpening.toFixed(2)}</span>
+          </div>
+        </section>
+
+        {/* Section 2 */}
+        <section className="report-section">
+          <h2>Section 2: Cash Collections</h2>
+          <div className="form-group">
+            <label>Customer Deposits</label>
+            <input
+              type="number"
+              value={customerDeposits}
+              onChange={(e) =>
+                setCustomerDeposits(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Loan Repayments (Program Loans)</label>
+            <input
+              type="number"
+              value={loanRepaymentsProgram}
+              onChange={(e) =>
+                setLoanRepaymentsProgram(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Loan Repayments (Business Loans)</label>
+            <input
+              type="number"
+              value={loanRepaymentsBusiness}
+              onChange={(e) =>
+                setLoanRepaymentsBusiness(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Loan Repayments (Written-Off Loans)</label>
+            <input
+              type="number"
+              value={loanRepaymentsWrittenOff}
+              onChange={(e) =>
+                setLoanRepaymentsWrittenOff(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Service Fees</label>
+            <input
+              type="number"
+              value={serviceFees}
+              onChange={(e) => setServiceFees(parseFloat(e.target.value) || 0)}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Other Collections</label>
+            <input
+              type="number"
+              value={otherCollections}
+              onChange={(e) =>
+                setOtherCollections(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group calculated">
+            <label>Total Cash Collected</label>
+            <span>{totalCashCollected.toFixed(2)}</span>
+          </div>
+        </section>
+
+        {/* Section 3 */}
+        <section className="report-section">
+          <h2>Section 3: Cash Disbursements</h2>
+          <div className="form-group">
+            <label>Cash Withdrawals</label>
+            <input
+              type="number"
+              value={cashWithdrawals}
+              onChange={(e) =>
+                setCashWithdrawals(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Loan Disbursements (Program Loans)</label>
+            <input
+              type="number"
+              value={loanDisbursementsProgram}
+              onChange={(e) =>
+                setLoanDisbursementsProgram(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Loan Disbursements (Business Loans)</label>
+            <input
+              type="number"
+              value={loanDisbursementsBusiness}
+              onChange={(e) =>
+                setLoanDisbursementsBusiness(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Loan Disbursements (Written-Off Loans)</label>
+            <input
+              type="number"
+              value={loanDisbursementsWrittenOff}
+              onChange={(e) =>
+                setLoanDisbursementsWrittenOff(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Expense Payments</label>
+            <input
+              type="number"
+              value={expensePayments}
+              onChange={(e) =>
+                setExpensePayments(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Other Disbursements</label>
+            <input
+              type="number"
+              value={otherDisbursements}
+              onChange={(e) =>
+                setOtherDisbursements(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group calculated">
+            <label>Total Cash Disbursed</label>
+            <span>{totalCashDisbursed.toFixed(2)}</span>
+          </div>
+        </section>
+
+        {/* Section 4 */}
+        <section className="report-section">
+          <h2>Section 4: End of Day Cash Position</h2>
+          <div className="form-group calculated">
+            <label>Total Available Cash at Opening</label>
+            <span>{totalAvailableOpening.toFixed(2)}</span>
+          </div>
+          <div className="form-group calculated">
+            <label>Total Cash Collected</label>
+            <span>{totalCashCollected.toFixed(2)}</span>
+          </div>
+          <div className="form-group calculated">
+            <label>Total Cash Disbursed</label>
+            <span>{totalCashDisbursed.toFixed(2)}</span>
+          </div>
+          <div className="form-group calculated">
+            <label>Expected Cash Balance</label>
+            <span>{expectedCashBalance.toFixed(2)}</span>
+          </div>
+          <div className="form-group">
+            <label>Actual Cash Counted</label>
+            <input
+              type="number"
+              value={actualCashCounted}
+              onChange={(e) =>
+                setActualCashCounted(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group calculated">
+            <label>Variance</label>
+            <span>{variance.toFixed(2)}</span>
+          </div>
+          <div className="form-group">
+            <label>Variance Explanation</label>
+            <textarea
+              value={varianceExplanation}
+              onChange={(e) => setVarianceExplanation(e.target.value)}
+              required={variance !== 0}
+            />
+          </div>
+        </section>
+
+        {/* Section 5 */}
+        <section className="report-section">
+          <h2>Section 5: Cash Deposit to Central Account</h2>
+          <div className="form-group">
+            <label>Deposit Slip No.</label>
+            <input
+              type="text"
+              value={depositSlipNo}
+              onChange={(e) => setDepositSlipNo(e.target.value)}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Bank Name</label>
+            <input
+              type="text"
+              value={bankName}
+              onChange={(e) => setBankName(e.target.value)}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Account No.</label>
+            <input
+              type="text"
+              value={accountNo}
+              onChange={(e) => setAccountNo(e.target.value)}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Amount Deposited</label>
+            <input
+              type="number"
+              value={amountDeposited}
+              onChange={(e) =>
+                setAmountDeposited(parseFloat(e.target.value) || 0)
+              }
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label>Deposited By</label>
+            <input
+              type="text"
+              value={depositedBy}
+              onChange={(e) => setDepositedBy(e.target.value)}
+              required
+            />
+          </div>
+        </section>
+
+        <button type="submit" className="submit-btn">
+          Submit Report
+        </button>
+      </form>
+    </div>
+  );
+};
+
+export default DailyBranchCashReport;
