@@ -1,0 +1,39 @@
+# Root Dependencies (if any)
+/node_modules
+
+# Server Dependencies (adjust path if needed)
+/server/node_modules
+
+# Server Build Output (if any)
+/server/dist
+/server/build
+
+# Client folder - already handled by client/.gitignore, but doesn't hurt
+# /client/node_modules # Handled by client/.gitignore
+# /client/build       # Handled by client/.gitignore
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Editor directories and files
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.gradle/
